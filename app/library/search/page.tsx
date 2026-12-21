@@ -1,17 +1,20 @@
 /**
- * /library/search?q=xxx — 搜索结果页
+ * /library/search?q=xxx — 搜索结果页（静态导出兼容：客户端读取 query）
  */
+'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { searchClassics, getParagraphById } from '@/lib/classics';
 
-export const metadata = {
-  title: '搜索 · 古籍原典库',
-};
+export default function SearchPage() {
+  const [q, setQ] = useState('');
 
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const sp = await searchParams;
-  const q = sp.q?.trim() || '';
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setQ((params.get('q') || '').trim());
+  }, []);
+
   const hits = q ? searchClassics(q, 50) : [];
 
   return (

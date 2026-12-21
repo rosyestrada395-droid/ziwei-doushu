@@ -13,27 +13,24 @@
  */
 
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import type { TopicKey } from '@/lib/ziwei/db-analysis';
 import {
   ALL_STARS,
   ALL_TOPICS,
   getKnowledge,
-  getAllKnowledgeRoutes,
   STAR_BRIEF_SEO,
   STAR_TO_SLUG,
   SLUG_TO_STAR,
 } from '@/lib/seo/knowledge';
 import { SITE_URL } from '@/lib/site';
 
-// 允许动态参数：如果某个 star/topic 组合不在 generateStaticParams 列表中
-// 也允许运行时按需渲染，避免中文 URL 编码问题导致 404
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
-  const routes = getAllKnowledgeRoutes();
-  // URL 用拼音 slug 替代中文，避开 Vercel/CDN 中文路由边界问题
-  return routes.map(r => ({ star: r.slug, topic: r.topic }));
+  // 开源版 STAR_DB 为空：为 14×13 全部组合生成静态壳，缺失内容渲染占位提示
+  return ALL_STARS.flatMap(star =>
+    ALL_TOPICS.map(topic => ({ star: STAR_TO_SLUG[star], topic }))
+  );
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ star: string; topic: string }> }) {
@@ -70,9 +67,8 @@ export async function generateMetadata({ params }: { params: Promise<{ star: str
 export default async function KnowledgePage({ params }: { params: Promise<{ star: string; topic: string }> }) {
   const { star: slug, topic } = await params;
   const star = SLUG_TO_STAR[slug];
-  if (!star) notFound();
-  const data = getKnowledge(star, topic as TopicKey);
-  if (!data.exists) notFound();
+  const data = getKnowledge(star ?? '', topic as TopicKey);
+  if (!star || !data.exists) return <KnowledgePlaceholder slug={slug} topic={topic} />;
 
   // 同主星其他 topic
   const otherTopicsForStar = ALL_TOPICS.filter(t => t !== topic && getKnowledge(star, t).exists);
@@ -310,5 +306,39 @@ function Section({ title, children, gradient, minimal }: { title: string; childr
         {children}
       </div>
     </section>
+  );
+}
+
+function KnowledgePlaceholder({ slug, topic }: { slug: string; topic: string }) {
+  return (
+    <div style={{ background: 'var(--bg-page)', minHeight: '100vh' }}>
+      <div className="px-6 py-4 flex items-center justify-between"
+        style={{ borderBottom: '1px solid rgba(184,146,42,0.15)', background: 'var(--bg-page)' }}>
+        <Link href="/knowledge" style={{ fontSize: '12px', color: 'var(--ac)', letterSpacing: '0.3em', textDecoration: 'none' }}>
+          ← 知识库
+        </Link>
+        <Link href="/chart" style={{ fontSize: '12px', color: 'var(--ac)', letterSpacing: '0.2em', textDecoration: 'none' }}>
+          起盘 →
+        </Link>
+      </div>
+      <article className="max-w-3xl mx-auto px-6 py-20 text-center">
+        <div style={{ fontSize: '13px', color: 'var(--tx-3)', letterSpacing: '0.2em', marginBottom: '12px' }}>
+          专题论断暂未收录
+        </div>
+        <h1 style={{ fontSize: 'clamp(22px,3.5vw,30px)', fontWeight: 700, color: 'var(--tx-0)', letterSpacing: '0.1em' }}>
+          该主星论断内容整理中
+        </h1>
+        <p style={{ fontSize: '13px', color: 'var(--tx-2)', marginTop: '14px', lineHeight: 1.8 }}>
+          开源版本暂未包含此专题的详细论断，可先前往起盘页排盘。
+        </p>
+        <Link href="/chart" style={{
+          display: 'inline-block', marginTop: '24px', padding: '12px 28px',
+          background: 'linear-gradient(135deg,#d4a948 0%,#b8922a 100%)', color: 'white',
+          borderRadius: '999px', fontSize: '14px', fontWeight: 600, letterSpacing: '0.15em', textDecoration: 'none',
+        }}>
+          立即起盘 →
+        </Link>
+      </article>
+    </div>
   );
 }
